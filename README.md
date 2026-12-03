@@ -273,3 +273,6 @@ A Google Sheet of the trainer's own questions (`quiz_settings/question_bank { ur
 
 ### Quiz "why" notes (redesign branch)
 Every question can carry a **Why this is the answer** note (`why` on the question), edited in Quiz Buckets. Claude writes one for each question it suggests (from the material or the Question Bank's Notes column), and **Have Claude write the missing "why" notes** fills in the rest of a quiz. The note is added to the result each trainee gets on Slack ("💡 Why: …", under every question) and to the answers on their scorecard. Runs sent before a note existed pick it up from the quiz as it is now.
+
+### Question Bank: "Quiz Question Bank" layout and multi-topic picking (redesign branch)
+The Question Bank reader is built for the "Homeaglow Training Modules – Quiz Question Bank" sheet: #, Topic, Type, Question, Choice A–D, Correct answer, **Explanation / grading guide**, **Source** (a Week column is used if present). The explanation becomes each question's "why" note and the Source its source. In Ask Claude for quiz questions, topics are **checkboxes** (with a count each, plus All / Clear); none picked means every topic, and picking any ticks "Use the Question Bank". The bank is read as soon as Resources opens so the topics are ready.

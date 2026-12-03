@@ -1404,16 +1404,18 @@
       () => ((bank.loaded = true), notify())
     );
   });
-  // The sheet's rows as questions: { topic, week, type, question, choices[], answer, notes }.
+  // The sheet's rows as questions: { topic, week, type, question, choices[], answer, why, source }.
+  // Built for the "Quiz Question Bank" layout: #, Topic, Type, Question, Choice A–D, Correct answer,
+  // Explanation / grading guide, Source. Columns are found by header, so their order doesn't matter.
   function bankFromRows(rows) {
     const hi = rows.findIndex((r) => r.some((c) => /^question$/i.test(String(c).trim())));
     if (hi < 0) throw { message: "Couldn't find a “Question” column in the first row of the sheet's first tab." };
     const h = rows[hi].map((c) => String(c).trim().toLowerCase());
     const col = (re) => h.findIndex((x) => re.test(x));
-    const ix = { topic: col(/^topic/), week: col(/^week/), type: col(/^type/), q: col(/^question$/), ans: col(/^(correct )?answer/), notes: col(/^notes|source/) };
+    const ix = { topic: col(/^topic/), week: col(/^week/), type: col(/^type/), q: col(/^question$/), ans: col(/^(correct )?answer/), why: col(/explanation|grading|^why|^notes/), src: col(/^source/) };
     const choiceCols = h.map((x, i) => (/^choice|^option/.test(x) ? i : -1)).filter((i) => i >= 0);
     const v = (r, i) => (i >= 0 ? String(r[i] == null ? "" : r[i]).trim() : "");
-    return rows.slice(hi + 1).map((r) => ({ topic: v(r, ix.topic), week: v(r, ix.week), type: v(r, ix.type), question: v(r, ix.q), choices: choiceCols.map((i) => v(r, i)).filter(Boolean), answer: v(r, ix.ans), notes: v(r, ix.notes) })).filter((x) => x.question);
+    return rows.slice(hi + 1).map((r) => ({ topic: v(r, ix.topic), week: v(r, ix.week), type: v(r, ix.type), question: v(r, ix.q), choices: choiceCols.map((i) => v(r, i)).filter(Boolean), answer: v(r, ix.ans), why: v(r, ix.why), source: v(r, ix.src) })).filter((x) => x.question);
   }
   function loadBank(force) {
     if (!bank.url || bank.busy || (bank.rows && !force)) return Promise.resolve(bank.rows || []);
@@ -1434,7 +1436,7 @@
         <span class="muted">${bank.busy ? " · Reading…" : n != null ? ` · ${n} question${n === 1 ? "" : "s"}${bank.topics.length ? ` in ${bank.topics.length} topic${bank.topics.length === 1 ? "" : "s"}` : ""}` : ""}</span>
         <button type="button" class="btn btn-small" data-bank-refresh${bank.busy ? " disabled" : ""}>${n == null ? "Check the sheet" : "Read it again"}</button></p>` : `<p class="muted">No Question Bank sheet linked yet.</p>`}
       ${bank.err ? `<p class="warn-text">${escapeHtml(bank.err)}</p>` : ""}
-      <p class="muted">Add questions to the sheet's first tab, one per row: <b>Topic</b>, <b>Week</b>, <b>Type</b> (Multiple choice, True / False or Short answer), <b>Question</b>, <b>Choice A–D</b>, <b>Correct answer</b> and <b>Notes / source</b>. Only Question is required. Then tick “Use the Question Bank” in Ask Claude for quiz questions.</p>
+      <p class="muted">The sheet's first tab is read, one question per row, by its headers: <b>Topic</b>, <b>Type</b>, <b>Question</b>, <b>Choice A–D</b>, <b>Correct answer</b>, <b>Explanation / grading guide</b> and <b>Source</b> (a <b>Week</b> column is used too if there is one). Only Question is required. The explanation becomes the question's “why” note that trainees get with their result. Then tick “Use the Question Bank” in Ask Claude for quiz questions.</p>
       <form class="link-form qbank-form" data-bank-form novalidate><input type="url" data-bank-url placeholder="Google Sheets link" value="${escapeHtml(bank.url)}" aria-label="Question Bank sheet link" /><button type="button" class="btn" data-bank-save>${bank.url ? "Change sheet" : "Link sheet"}</button></form>
       <p class="sheet-status" data-bank-status role="status"></p></div>`;
   }
@@ -1442,7 +1444,7 @@
   // ---- Ask Claude for quiz questions (Resources) ----
   // A request, optionally grounded in saved resources (Google Drive links are read in full) or pasted
   // material. Claude suggests questions with answers; picked ones are added to a new or existing quiz.
-  const ai = { request: "", count: 5, types: { mc: true, tf: true, short: true }, use: new Set(), bank: false, bankTopic: "", paste: "", busy: false, status: "", suggestions: [], target: "new", added: "" };
+  const ai = { request: "", count: 5, types: { mc: true, tf: true, short: true }, use: new Set(), bank: false, bankTopics: new Set(), paste: "", busy: false, status: "", suggestions: [], target: "new", added: "" };
   const MATERIAL_LIMIT = 40000; // characters of material per request (a Claude call from a page is capped)
   // When the material is longer than one request can hold, keep the parts that match the request rather than the
   // top of the document: split each resource into chunks (carrying their nearest heading), score each by how often
@@ -1502,6 +1504,7 @@
   const isDriveLink = (u) => /(docs|drive)\.google\.com\//.test(u || "");
 
   function aiBoxHtml() {
+    if (bank.url && !bank.rows && !bank.busy && !bank.err) loadBank().catch(() => {}); // topics ready to pick
     const res = [...linkStore.notion.map((x) => ({ ...x, notion: true })), ...linkStore.resources];
     const picked = ai.suggestions.filter((q) => q.pick).length;
     const quizzesList = allQuizzes();
@@ -1530,7 +1533,9 @@
           bank.url
             ? `<fieldset class="ai-use"><legend>Your Question Bank</legend>
                 <label><input type="checkbox" data-ai-bank${ai.bank ? " checked" : ""} /> Use the Question Bank <small class="muted">Claude reuses or adapts your questions first</small></label>
-                ${bank.topics.length ? `<label>Topic <select data-ai-banktopic><option value="">All topics</option>${bank.topics.map((t) => `<option${t === ai.bankTopic ? " selected" : ""}>${escapeHtml(t)}</option>`).join("")}</select></label>` : ""}</fieldset>`
+                ${bank.busy && !bank.rows ? `<p class="muted">Reading the Question Bank…</p>` : ""}
+                ${bank.topics.length ? `<div class="bank-topics"><span class="bank-topics-h">Topics <small class="muted">${ai.bankTopics.size ? `${ai.bankTopics.size} picked` : "none picked = all topics"} · <button type="button" class="linkish" data-bank-topics="all">All</button> · <button type="button" class="linkish" data-bank-topics="none">Clear</button></small></span>
+                  ${bank.topics.map((t) => { const n = bank.rows.filter((x) => x.topic === t).length; return `<label><input type="checkbox" data-ai-banktopic="${escapeHtml(t)}"${ai.bankTopics.has(t) ? " checked" : ""} /><span>${escapeHtml(t)} <small class="muted">${n}</small></span></label>`; }).join("")}</div>` : ""}</fieldset>`
             : ""
         }
         <details class="ai-paste"${ai.paste ? " open" : ""}><summary>Or paste material for Claude to use</summary>
@@ -1633,9 +1638,10 @@
     if (ai.bank && bank.url) {
       setAi("Reading your Question Bank…");
       try {
-        const rows = (await loadBank(true)).filter((x) => !ai.bankTopic || x.topic === ai.bankTopic);
-        bankText = rows.map((x, i) => `${i + 1}. [${[x.topic, x.week && `Week ${x.week}`, x.type].filter(Boolean).join(" · ")}] ${x.question}${x.choices.length ? `\n   Choices: ${x.choices.join(" | ")}` : ""}${x.answer ? `\n   Correct answer: ${x.answer}` : ""}${x.notes ? `\n   Notes: ${x.notes}` : ""}`).join("\n").slice(0, 40000);
-        if (!bankText) skipped.push(ai.bankTopic ? `Question Bank (no questions on ${ai.bankTopic})` : "Question Bank (it's empty)");
+        const picks = [...ai.bankTopics];
+        const rows = (await loadBank(true)).filter((x) => !picks.length || picks.includes(x.topic));
+        bankText = rows.map((x, i) => `${i + 1}. [${[x.topic, x.week && `Week ${x.week}`, x.type].filter(Boolean).join(" · ")}] ${x.question}${x.choices.length ? `\n   Choices: ${x.choices.join(" | ")}` : ""}${x.answer ? `\n   Correct answer: ${x.answer}` : ""}${x.why ? `\n   Why: ${x.why}` : ""}${x.source ? `\n   Source: ${x.source}` : ""}`).join("\n").slice(0, 60000);
+        if (!bankText) skipped.push(picks.length ? `Question Bank (no questions on ${picks.join(", ")})` : "Question Bank (it's empty)");
       } catch (e) {
         skipped.push(`Question Bank (${(e && e.message) || "couldn't be read"})`);
       }
@@ -1648,7 +1654,7 @@
         `Trainer's request: ${request}`,
         `Write ${n} questions. Allowed types: ${types.map((k) => `${k} (${TYPES[k]})`).join(", ")}.`,
         bankText
-          ? "The trainer gave their own QUESTION BANK below. Build the quiz mainly from it: reuse its questions as written where they fit the request (keep their correct answers), or adapt them into the allowed types. Fill any gap from the material, if given. For a question taken or adapted from the bank, put \"Question Bank\" and its topic in \"source\". Don't use the same bank question twice."
+          ? "The trainer gave their own QUESTION BANK below. Build the quiz mainly from it: reuse its questions as written where they fit the request (keep their correct answers), or adapt them into the allowed types. Fill any gap from the material, if given. For a question taken or adapted from the bank, use its \"Why\" as the question's \"why\" (reword only if you changed the question) and put its Source (or \"Question Bank\" and its topic) in \"source\". Don't use the same bank question twice. Spread the quiz across the topics given unless the request says otherwise."
           : "",
         material
           ? "Base every question and answer ONLY on the material below. Don't invent policy details that aren't in it. In \"source\", name the material (and section) each question comes from."
@@ -2049,7 +2055,7 @@
     if (ds.aiType) return void (ai.types[ds.aiType] = t.checked);
     if (ds.aiUse) return void (t.checked ? ai.use.add(ds.aiUse) : ai.use.delete(ds.aiUse));
     if ("aiBank" in ds) { ai.bank = t.checked; if (t.checked && !bank.rows) loadBank().catch(() => {}); return; }
-    if ("aiBanktopic" in ds) return void (ai.bankTopic = t.value);
+    if ("aiBanktopic" in ds) { t.checked ? ai.bankTopics.add(ds.aiBanktopic) : ai.bankTopics.delete(ds.aiBanktopic); if (ai.bankTopics.size) ai.bank = true; return draw(); }
     if (ds.aiPick !== undefined) {
       ai.suggestions[+ds.aiPick].pick = t.checked;
       return draw();
@@ -2097,6 +2103,7 @@
     }
     if (ds.linkAdd) return addLink(ds.linkAdd);
     if ("qFillwhy" in ds) return void fillWhy();
+    if (ds.bankTopics) { ai.bankTopics = ds.bankTopics === "all" ? new Set(bank.topics) : new Set(); if (ai.bankTopics.size) ai.bank = true; return draw(); }
     if ("bankRefresh" in ds) return void loadBank(true).catch(() => {});
     if ("bankSave" in ds) {
       const v = (ui.el.querySelector("[data-bank-url]").value || "").trim(), st = ui.el.querySelector("[data-bank-status]");

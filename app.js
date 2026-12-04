@@ -91,8 +91,7 @@ function effectiveWallpaper() {
 }
 
 function applySettings() {
-  // The Agent view always uses the Playful theme.
-  const theme = window.TrainerView?.mode === "agent" ? "playful" : effectiveTheme();
+  const theme = effectiveTheme();
   if (theme === "system") delete document.body.dataset.appearance;
   else document.body.dataset.appearance = theme;
   const wp = effectiveWallpaper();
@@ -501,15 +500,15 @@ const MANAGER_ORDER = ["mgOverview", "mgTrainers", "mgCohorts", "mgPerformance",
 const appRole = () => window.TrainerWS?.role || "trainer";
 const VIEWER_APPS = ["myClass", "cohorts", "attendance", "qaAudit", "speedApp", "spotApp", "coachingApp", "courseware"];
 const visibleAppIds = () =>
-  window.TrainerView?.mode === "agent"
-    ? ["agentcard"].filter((id) => APPS[id])
+  window.TrainerView?.mode === "none"
+    ? ["noaccess"].filter((id) => APPS[id])
     : window.TrainerView?.mode === "tl"
     ? ["tlview"].filter((id) => APPS[id])
     : appRole() === "manager"
     ? MANAGER_ORDER.filter((id) => APPS[id])
     : window.TrainerWS?.isViewer
     ? VIEWER_APPS.filter((id) => APPS[id])
-    : Object.keys(APPS).filter((id) => !id.startsWith("mg") && !id.startsWith("td_") && id !== "agentcard" && id !== "tlview");
+    : Object.keys(APPS).filter((id) => !id.startsWith("mg") && !id.startsWith("td_") && id !== "noaccess" && id !== "tlview");
 
 // Your avatar, your role, and a way to look at another Trainer's dashboard (read-only).
 function drawProfile(card) {
@@ -959,7 +958,7 @@ const SETTINGS_PAGES = [
     // Who gets the read-only Team Lead view. Only the artifact owner changes this.
     render(slot) {
       slot.innerHTML = `<div class="settings-page app-body"><h3>Team Leads</h3>
-        <p class="muted">Team Leads get the <b>Team Lead view</b>: every cohort, its roster and each trainee's quizzes, notes, attendance, QA, spot checks and Speed, plus individual and team reports. It is read-only: they can't change or send anything. Share this dashboard with them from the Share menu (as a <b>Commenter</b>; they need a Claude seat), then add them here. Anyone else who opens the dashboard gets only the Agent view. Only you can change this list.</p>
+        <p class="muted">Team Leads get the <b>Team Lead view</b>: every cohort, its roster and each trainee's quizzes, notes, attendance, QA, spot checks and Speed, plus individual and team reports. It is read-only: they can't change or send anything. Share this dashboard with them from the Share menu (as a <b>Commenter</b>; they need a Claude seat), then add them here. Anyone else who opens the dashboard sees a "No access" page. Only you can change this list.</p>
         <div id="tl-list"></div>
         <div class="form-row"><label for="tl-q">Add a Team Lead</label><input id="tl-q" type="search" placeholder="Search by name" autocomplete="off" /></div>
         <div id="tl-hits"></div>

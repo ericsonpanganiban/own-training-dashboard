@@ -1,7 +1,7 @@
 // Team Docs: a sub-page of a cohort (Cohorts → Team Docs) with a sidebar of Team Docs, Individual Docs and
 // Trainee Access. Everything is kept on the cohort record (team_docs, individual_docs, access_items, access);
-// each trainee's name opens a floating window with their details, including a few manual fields kept on the trainee
-// (recent_job, current_city, hobbies, referred_by). Loaded after app.js and coaching-compass.
+// each trainee's name opens a floating window with their cohort, department, team lead and Slack status. No personal
+// details are kept (the old recent job / city / hobbies / referred-by fields were removed). Loaded after app.js and coaching-compass.
 (function () {
   "use strict";
   const DEFAULT_ACCESS = ["Work Gmail", "Slack", "CRM", "Google Drive", "Training portal"];
@@ -38,18 +38,6 @@
             el.innerHTML = traineeHtml(traineeId);
           };
           paint(true);
-          el.addEventListener("click", (e) => {
-            const b = e.target.closest("[data-td-save]");
-            if (!b) return;
-            const val = (n) => (el.querySelector(`[name="${n}"]`)?.value || "").trim();
-            const status = el.querySelector("[data-td-status]");
-            b.disabled = true;
-            status.textContent = "Saving…";
-            cc()
-              .updateTrainee(traineeId, { recent_job: val("recent_job"), current_city: val("current_city"), hobbies: val("hobbies"), referred_by: val("referred_by") })
-              .then(() => (cc().logActivity?.(traineeId, "details", "Updated personal details"), (status.textContent = "Saved ✓"), (b.disabled = false)))
-              .catch(() => ((status.textContent = "Couldn't save. Try again."), (b.disabled = false)));
-          });
           off?.();
           off = cc().onChange(() => paint(false));
         },
@@ -78,7 +66,6 @@
     if (!t) return `<div class="td-person"><p class="muted">This trainee is no longer on the roster.</p></div>`;
     const cohort = cc().data().cohorts.find((c) => (c.trainee_ids || []).includes(t.id));
     const row = (k, v) => `<div class="td-kv"><span>${k}</span><b>${v || '<span class="muted">—</span>'}</b></div>`;
-    const field = (name, label, ph) => `<label class="td-field"><span>${label}</span><input type="text" name="${name}" value="${esc(t[name] || "")}" placeholder="${ph}" autocomplete="off" /></label>`;
     return `<div class="td-person">
       <h3>${esc(t.name || "Trainee")}</h3>
       <div class="td-kvs">
@@ -87,13 +74,7 @@
         ${row("Team lead", esc(t.team_lead || ""))}
         ${row("Slack", t.slack_user_id ? "Matched" : t.email ? "Matched on first send" : "No work email")}
       </div>
-      <p class="td-note">The work Gmail, department and team lead come from Settings → Roster.</p>
-      <h4>About ${esc((t.name || "").split(/\s+/)[0] || "them")}</h4>
-      ${field("recent_job", "Recent job", "Where they worked last")}
-      ${field("current_city", "Current city", "e.g. Cebu City")}
-      ${field("hobbies", "Hobbies", "e.g. Hiking, baking")}
-      ${field("referred_by", "Referred by", "Name of the referrer, if any")}
-      <div class="td-actions"><button type="button" class="btn-primary" data-td-save>Save details</button><span class="sheet-status" data-td-status role="status"></span></div>
+      <p class="td-note">Department and team lead come from Settings → Roster.</p>
     </div>`;
   }
 

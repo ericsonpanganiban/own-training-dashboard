@@ -2497,50 +2497,13 @@
     { key: "not_passed", label: "Did not pass" }
   ];
 
-  // ---- Trainee photo: picked in the Add / Edit form, shrunk to a 256px square JPEG and kept on the trainee (photo).
-  var pendingPhoto; // undefined: unchanged · "": removed · a data URL: the new photo
+  // ---- Trainee avatar: initials only (photos were removed to keep personal details out of the dashboard).
   function avatarHtml(t, size){
     size = size || 28;
     var initials = String((t && t.name) || "?").trim().split(/\s+/).slice(0, 2).map(function(w){ return w.charAt(0).toUpperCase(); }).join("");
-    var ok = t && typeof t.photo === "string" && t.photo.indexOf("data:image/") === 0;
+    var ok = false;
     return "<span class=\"t-avatar\" style=\"width:" + size + "px;height:" + size + "px;font-size:" + Math.round(size * 0.4) + "px\">" + (ok ? "<img src=\"" + esc(t.photo) + "\" alt=\"\">" : esc(initials || "?")) + "</span>";
   }
-  function shrinkPhoto(file){
-    return new Promise(function(resolve, reject){
-      if (!file || !/^image\//.test(file.type)) return reject(new Error("That isn't an image."));
-      var url = URL.createObjectURL(file), img = new Image();
-      img.onload = function(){
-        var side = Math.min(img.naturalWidth, img.naturalHeight), out = 256;
-        var c = document.createElement("canvas"); c.width = out; c.height = out;
-        c.getContext("2d").drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, out, out);
-        URL.revokeObjectURL(url);
-        resolve(c.toDataURL("image/jpeg", 0.85));
-      };
-      img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error("That image couldn't be read.")); };
-      img.src = url;
-    });
-  }
-  function photoField(t){
-    return "<div class=\"field\"><label>Photo</label><div class=\"t-photo-row\"><span id=\"nt-photo-prev\">" + avatarHtml(t, 56) + "</span>" +
-      "<label class=\"ghost small t-photo-btn\" for=\"nt-photo\">" + (t && t.photo ? "Change photo" : "Upload photo") + "</label><input type=\"file\" id=\"nt-photo\" accept=\"image/*\" hidden>" +
-      "<button type=\"button\" class=\"ghost small\" id=\"nt-photo-rm\"" + (t && t.photo ? "" : " hidden") + ">Remove</button><span class=\"hint\" id=\"nt-photo-msg\"></span></div></div>";
-  }
-  function wirePhoto(t){
-    pendingPhoto = undefined;
-    var input = document.getElementById("nt-photo"), prev = document.getElementById("nt-photo-prev"), rm = document.getElementById("nt-photo-rm"), msg = document.getElementById("nt-photo-msg");
-    if (!input) return;
-    var nameOf = function(){ return ((document.getElementById("nt-name") || {}).value || (t && t.name) || ""); };
-    input.addEventListener("change", function(){
-      var f = input.files && input.files[0];
-      if (!f) return;
-      msg.textContent = "Loading…";
-      shrinkPhoto(f).then(function(d){ pendingPhoto = d; prev.innerHTML = avatarHtml({ name: nameOf(), photo: d }, 56); rm.hidden = false; msg.textContent = ""; },
-        function(e){ msg.textContent = e.message; });
-      input.value = "";
-    });
-    rm.addEventListener("click", function(){ pendingPhoto = ""; prev.innerHTML = avatarHtml({ name: nameOf() }, 56); rm.hidden = true; });
-  }
-
   // Nesting status is set later (Edit), not when a trainee is first added.
   function traineeModalFields(t){
     var editing = !!t;
@@ -2548,7 +2511,7 @@
     // Work email and CRM name are never shown. The email is asked for only when adding a trainee (or when one
     // has none on file); the CRM name comes from it. Both stay on the record for QA/Speed matching, Slack and sign-in.
     var askEmail = !editing || !(t.email || "").trim();
-    return photoField(t) + "<div class=\"field\"><label for=\"nt-name\">Name</label><input type=\"text\" id=\"nt-name\" placeholder=\"Jordan D.\" value=\"" + esc(t.name) + "\"><p class=\"hint\" style=\"margin:4px 0 0;\">Saved as first name and last initial, e.g. Jordan D.</p></div>" +
+    return "<div class=\"field\"><label for=\"nt-name\">Name</label><input type=\"text\" id=\"nt-name\" placeholder=\"Jordan D.\" value=\"" + esc(t.name) + "\"><p class=\"hint\" style=\"margin:4px 0 0;\">Saved as first name and last initial, e.g. Jordan D.</p></div>" +
       (askEmail ? "<div class=\"field\"><label for=\"nt-email\">Work email <span class=\"hint\">(" + (editing ? "none on file; " : "") + "used for Slack, QA matching and agent sign-in, never shown)</span></label><input type=\"email\" id=\"nt-email\" placeholder=\"jordan.diaz@company.com\" value=\"\" autocomplete=\"off\"></div>" : "") +
       selectField("nt-lead", "Team lead", state.teamLeads, "Add a Team Lead first", t.team_lead) +
       selectField("nt-dept", "Department", state.departments, "Add a Department first", t.department) +
@@ -2664,7 +2627,6 @@
     );
     document.getElementById("saveTraineeBtn").addEventListener("click", function(){ saveTrainee(); });
     document.getElementById("cancelTraineeBtn").addEventListener("click", closeModal);
-    wirePhoto(null);
     wireEmailToCrm();
     document.getElementById("nt-name").focus();
   }
@@ -2683,7 +2645,6 @@
     );
     document.getElementById("saveTraineeBtn").addEventListener("click", function(){ saveTrainee(id); });
     document.getElementById("cancelTraineeBtn").addEventListener("click", closeModal);
-    wirePhoto(t);
     wireEmailToCrm();
     document.getElementById("nt-name").focus();
   }
@@ -2714,7 +2675,6 @@
     else if (!editId){ record.email = ""; record.crm_name = ""; }
     if (nestingEl) record.nesting_status = nestingEl.value;
     else if (!editId) record.nesting_status = "";
-    if (pendingPhoto !== undefined) record.photo = pendingPhoto;
 
     if (!dbFn || (editId && String(editId).indexOf("local-") === 0)){
       if (editId){

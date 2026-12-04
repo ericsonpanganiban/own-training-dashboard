@@ -260,7 +260,7 @@ Codes are gone. Trainer view is the owner's only; anyone else who opens the dash
 ### Quiz › Resources › Notion (redesign branch)
 A **Notion** group sits at the top of Quiz › Resources (`quiz_notion`): the Notion articles quizzes are built from, Notion links only. The page can't open Notion itself, so ask Claude to **sync the Notion resources**: Claude reads each article and saves its text on the record (`text`, `synced_at`). Synced articles are read in full by "Ask Claude for quiz questions"; unsynced ones give only their title. Changing an article's link clears its synced text.
 
-### Trainee photos (redesign branch)
+### Trainee photos (redesign branch, later removed)
 Settings › Roster › Add or Edit trainee has a **Photo**: upload any image and it is cropped to a square, shrunk to 256 px (about 5 to 30 KB) and saved on the trainee (`photo`, a JPEG data URL); **Remove** clears it. The photo shows next to the name in the roster table (initials when there is none) and at the top of the agent's scorecard.
 
 ### Team Lead view (redesign branch)
@@ -283,3 +283,6 @@ Trainees are named **first name + last initial** everywhere ("Laura Atehortua" �
 
 ### Agent view removed (redesign branch)
 The Agent view (the Agent View app, My Scorecard, email sign-in, the standalone agent page and its build script) is gone. Views are now the owner's Trainer view and the Team Lead view; anyone else who opens the dashboard sees "No access". `agentview/agentview.js` keeps only the view switch, the "No access" page and `collect()`, which the Team Lead view uses with `agentview/render.js` to draw a trainee's scorecard. Leftover database documents from the old feature (`agent_bundle/current`, `settings/agent_page`) are unused.
+
+### Personal details removed (redesign branch)
+To keep personal details out of the dashboard: trainee **photos** (Settings › Roster upload) and the Team Docs **recent job, current city, hobbies and referred by** fields were removed from the app, and cleared from the stored trainees. Avatars show initials. What stays stored, never shown: work email, CRM name and Slack ID (needed for QA/Speed matching and Slack).

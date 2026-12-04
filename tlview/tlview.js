@@ -51,7 +51,7 @@
     return { qa: n("qa"), speed: n("speed"), attendance: n("attendance"), quiz: n("quiz"), spot: n("spot") };
   };
   const avatar = (t, size) => {
-    const ok = typeof t.photo === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(t.photo);
+    const ok = false; // initials only: no photos
     const ini = String(t.name || "?").trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join("");
     return `<span class="tl-av" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.4)}px">${ok ? `<img src="${esc(t.photo)}" alt="">` : esc(ini)}</span>`;
   };

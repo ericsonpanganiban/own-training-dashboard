@@ -596,7 +596,7 @@
     const paintMain = () => {
       const cur = current();
       const inHere = new Set(cur.map((x) => x.rid));
-      const shown = roster.filter((t) => !st.filter || normName(t.name).includes(normName(st.filter)) || normName(t.crm_name).includes(normName(st.filter)));
+      const shown = roster.filter((t) => !st.filter || normName(t.name).includes(normName(st.filter)));
       host.innerHTML = `<h3>Add trainees · <span class="mg-ct-name"></span></h3>
         <div class="field"><span>In this cohort (${cur.length})</span>${
           cur.length ? `<ul class="mgr-people mg-ct-cur">${cur.map((t) => `<li><span class="mg-ct-n"></span><button type="button" class="btn btn-small" data-rm="${esc(t.rid)}">Remove</button></li>`).join("")}</ul>` : `<small class="muted">Nobody yet.</small>`
@@ -609,7 +609,7 @@
                   const here = inHere.has(t.id);
                   const w = here ? null : whereIs(t, aid);
                   return `<label class="pick${here ? " taken" : ""}"><input type="checkbox" value="${esc(t.id)}"${here ? " disabled" : ""}${st.picked.has(t.id) ? " checked" : ""} />
-                    <span><span class="mg-ct-pn"></span><small>${here ? "Already in this cohort" : w ? `Already in ${esc(w.label)}. Adding moves them (needs your confirmation)` : esc([t.department, t.crm_name].filter(Boolean).join(" · ") || "Roster trainee")}</small></span></label>`;
+                    <span><span class="mg-ct-pn"></span><small>${here ? "Already in this cohort" : w ? `Already in ${esc(w.label)}. Adding moves them (needs your confirmation)` : esc([t.department, t.team_lead].filter(Boolean).join(" · ") || "Roster trainee")}</small></span></label>`;
                 }).join("") || `<p class="muted">No match.</p>`}</div>`
               : `<p class="muted">The Roster is empty. Add trainees in Settings → Roster first.</p>`
           }</div>

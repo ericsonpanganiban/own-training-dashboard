@@ -82,11 +82,9 @@
     return `<div class="td-person">
       <h3>${esc(t.name || "Trainee")}</h3>
       <div class="td-kvs">
-        ${row("Work Gmail", t.email ? `<a class="td-link" href="mailto:${esc(t.email)}">${esc(t.email)}</a>` : "")}
         ${row("Cohort", esc(cohort?.name || ""))}
         ${row("Department", esc(t.department || ""))}
         ${row("Team lead", esc(t.team_lead || ""))}
-        ${row("CRM name", esc(t.crm_name || ""))}
         ${row("Slack", t.slack_user_id ? "Matched" : t.email ? "Matched on first send" : "No work email")}
       </div>
       <p class="td-note">The work Gmail, department and team lead come from Settings → Roster.</p>
@@ -174,13 +172,13 @@
         </form>
         ${
           ms.length
-            ? `<div class="td-table-wrap"><table class="td-table"><thead><tr><th>Trainee</th><th>Work Gmail</th>${items
+            ? `<div class="td-table-wrap"><table class="td-table"><thead><tr><th>Trainee</th>${items
                 .map((i) => `<th>${esc(i)} <button type="button" class="td-x" data-item-del="${esc(i)}" title="Remove ${esc(i)}" aria-label="Remove ${esc(i)}">×</button></th>`)
                 .join("")}<th>Granted</th></tr></thead><tbody>${ms
                 .map((t) => {
                   const mine = acc[t.id] || {};
                   const n = items.filter((i) => mine[i]).length;
-                  return `<tr><td>${nameLink(t)}</td><td>${esc(t.email || "—")}</td>${items
+                  return `<tr><td>${nameLink(t)}</td>${items
                     .map((i) => `<td class="td-c"><input type="checkbox" data-access="${esc(t.id)}|${esc(i)}"${mine[i] ? " checked" : ""} aria-label="${esc(i)} for ${esc(t.name)}" /></td>`)
                     .join("")}<td>${n} of ${items.length}</td></tr>`;
                 })

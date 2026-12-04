@@ -729,11 +729,11 @@
     const people = trainees
       .filter((t) => ownerOf.has(t.id))
       .sort((a, b) => a.name.localeCompare(b.name))
-      .map((t) => `<li data-name="${escapeHtml(`${t.name} ${t.email || ""} ${t.crm_name || ""}`.toLowerCase())}" hidden><button type="button" class="trainee-link" data-check-cohort="${escapeHtml(ownerOf.get(t.id).id)}" data-find-tid="${escapeHtml(t.id)}">${escapeHtml(t.name)}</button> <small class="muted">${escapeHtml(ownerOf.get(t.id).name)}</small></li>`)
+      .map((t) => `<li data-name="${escapeHtml(`${t.name}`.toLowerCase())}" hidden><button type="button" class="trainee-link" data-check-cohort="${escapeHtml(ownerOf.get(t.id).id)}" data-find-tid="${escapeHtml(t.id)}">${escapeHtml(t.name)}</button> <small class="muted">${escapeHtml(ownerOf.get(t.id).name)}</small></li>`)
       .join("");
     return `
       <p class="muted quiz-send-help">Pick a cohort to see its quizzes, replies and scores. Your current batch is first.</p>
-      <label class="find-box">Find a trainee <input type="search" data-find-any placeholder="Type a name or email" autocomplete="off" /></label>
+      <label class="find-box">Find a trainee <input type="search" data-find-any placeholder="Type a name" autocomplete="off" /></label>
       <ul class="find-list" data-find-list>${people}</ul>
       <p class="muted find-none" data-find-none hidden>No trainee in any cohort matches that.</p>
       <div class="cohort-cards">${opts.map(card).join("")}</div>`;
@@ -821,7 +821,7 @@
             : !r.sent
               ? `<span class="chip bad">Not sent</span> <small class="muted">${escapeHtml(r.error || "")}</small>`
               : `<span class="chip">No reply yet</span>`;
-          return `<tr data-name="${escapeHtml(r.name.toLowerCase())}"><td>${escapeHtml(r.name)}</td><td>${status}</td><td>${x?.text ? `<b>${x.pct}%</b> <small class="muted">${x.earned}/${x.total} pts</small>` : "—"}</td>
+          return `<tr data-name="${escapeHtml(shortName(r.name).toLowerCase())}"><td>${escapeHtml(shortName(r.name))}</td><td>${status}</td><td>${x?.text ? `<b>${x.pct}%</b> <small class="muted">${x.earned}/${x.total} pts</small>` : "—"}</td>
             <td><button type="button" class="btn btn-small" data-view="${escapeHtml(tid)}">${x?.source === "closed" ? "View / enter answers" : x?.text ? "View answers" : "Enter answers"}</button></td></tr>`;
         })
         .join("")}</tbody></table>
@@ -872,7 +872,7 @@
     const level = LEVELS[ui.anLevel] ? ui.anLevel : "cohort";
     // Trainees who answered this quiz in this cohort, for the one-trainee level.
     const { entries: inCohort } = scopeAnswers("cohort", cohort.id);
-    const names = new Map(inCohort.map((e) => [e.tid, e.run.recipients?.[e.tid]?.name || "Trainee"]));
+    const names = new Map(inCohort.map((e) => [e.tid, shortName(e.run.recipients?.[e.tid]?.name) || "Trainee"]));
     if (level === "trainee" && !names.has(ui.anTrainee)) ui.anTrainee = [...names.keys()][0] || "";
     const key = levelKey(level, cohort);
     const saved = key ? analyses[analysisId(ui.selected, level, key)] : null;
@@ -940,7 +940,7 @@
   function allAnswersHtml(run, cohort) {
     const quiz = run.quiz;
     const answered = answeredOf(run);
-    const names = (tid) => run.recipients?.[tid]?.name || "Trainee";
+    const names = (tid) => shortName(run.recipients?.[tid]?.name) || "Trainee";
     const sorted = answered.slice().sort(([a], [b]) => names(a).localeCompare(names(b)));
     const cards = quiz.questions
       .map((q, i) => {
@@ -1298,7 +1298,7 @@
       <div class="quiz-top trainee-top">
         <button type="button" class="btn btn-small" data-back-roster>‹ Roster</button>
         <h3>${escapeHtml(t.name)}</h3>
-        <span class="muted quiz-sub">${[t.email || t.crm_name, cohort?.name, isInactive(t) ? "Inactive" : "Active"].filter(Boolean).map(escapeHtml).join(" · ")}</span>
+        <span class="muted quiz-sub">${[cohort?.name, isInactive(t) ? "Inactive" : "Active"].filter(Boolean).map(escapeHtml).join(" · ")}</span>
         <button type="button" class="btn" data-roster-refresh>↻ Refresh scores</button>
       </div>
       ${
@@ -2788,7 +2788,7 @@
               if (text.trim())
                 out.push({
                   id,
-                  title: `${rec.name} replied to “${run.quiz?.title || "a quiz"}”`,
+                  title: `${shortName(rec.name)} replied to “${run.quiz?.title || "a quiz"}”`,
                   body: "Open Check Quiz and click Check replies to grade it.",
                   at: new Date().toISOString(),
                 });

@@ -601,7 +601,7 @@
       if (!displayName[key]) displayName[key] = name;
       (byName[key] = byName[key] || []).push(r);
     });
-    Object.keys(byName).forEach(function(k){ byName[k] = Object.assign(tallyPassRate(headers, byName[k]), { name: displayName[k] }); });
+    Object.keys(byName).forEach(function(k){ byName[k] = Object.assign(tallyPassRate(headers, byName[k]), { name: who(displayName[k]) }); });
     return byName;
   }
 
@@ -866,10 +866,10 @@
         : "No matching rows were found. Double-check the week number and that the CRM name(s) on the roster match the sheet exactly.";
       if (rows.length){
         bodyHtml = "<div style=\"overflow:auto;max-height:360px;border:1px solid var(--line);border-radius:10px;\"><table class=\"preview\"><thead><tr>" +
-          EXTRACT_COLUMNS.map(function(c){ return "<th>" + esc(c) + "</th>"; }).join("") +
+          EXTRACT_COLUMNS.map(function(c){ return "<th>" + esc(isWhoCol(c) ? "Trainee" : c) + "</th>"; }).join("") +
           "</tr></thead><tbody>" +
           rows.map(function(r){
-            return "<tr><td>" + esc(r.week) + "</td><td>" + esc(r.trainee) + "</td><td>" + esc(r.rating) + "</td><td>" + esc(r.resolution_markdown) + "</td><td>" + esc(r.communication_markdown) + "</td><td>" + esc(r.score) + "</td></tr>";
+            return "<tr><td>" + esc(r.week) + "</td><td>" + esc(who(r.trainee)) + "</td><td>" + esc(r.rating) + "</td><td>" + esc(r.resolution_markdown) + "</td><td>" + esc(r.communication_markdown) + "</td><td>" + esc(r.score) + "</td></tr>";
           }).join("") +
           "</tbody></table></div>";
       } else {
@@ -1247,12 +1247,12 @@
       "<p class=\"hint\" style=\"margin:-8px 0 14px;\">" + req.rows.length + " audit" + (req.rows.length === 1 ? "" : "s") + ". Nothing is saved until you click Save.</p>" +
       (req.source === "partial" ? partialSourceNote() : "") +
       "<div style=\"overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:10px;\"><table class=\"preview full-text\"><thead><tr>" +
-        req.headers.map(function(h){ return "<th>" + esc(h) + "</th>"; }).join("") +
+        req.headers.map(function(h){ return "<th>" + esc(isWhoCol(h) ? "Trainee" : h) + "</th>"; }).join("") +
       "</tr></thead><tbody>" +
         req.rows.map(function(r){
           return "<tr>" + r.map(function(v, i){
             var isComment = /markdown|comment|note|feedback/i.test(req.headers[i] || "");
-            return isComment ? "<td class=\"comment-col\">" + esc(readableComment(v)) + "</td>" : "<td>" + esc(v) + "</td>";
+            return isComment ? "<td class=\"comment-col\">" + esc(readableComment(v)) + "</td>" : "<td>" + esc(cellShow(req.headers[i], v)) + "</td>";
           }).join("") + "</tr>";
         }).join("") +
       "</tbody></table></div>" +
@@ -1319,7 +1319,7 @@
       var stats = [r.rows.length + " audit" + (r.rows.length === 1 ? "" : "s"), names.length + " trainee" + (names.length === 1 ? "" : "s")];
       if (tally.total) stats.push("Pass rate " + pctText(tally) + " (" + passDetail(tally) + ")");
       var chips = names.filter(function(k){ return byT[k].total; }).map(function(k){
-        return "<span class=\"req-chip\">" + esc(byT[k].name || k) + " <b>" + pctText(byT[k]) + "</b></span>";
+        return "<span class=\"req-chip\">" + esc(who(byT[k].name || k)) + " <b>" + pctText(byT[k]) + "</b></span>";
       }).join("");
       var themes = (a.team_themes || []).slice(0, 3).map(function(t){
         return "<li><b>" + esc(t.theme) + "</b>" + (t.frequency ? " <span class=\"hint\" style=\"margin:0;\">— " + esc(t.frequency) + "</span>" : "") + "</li>";
@@ -1382,7 +1382,7 @@
       (topTheme ? "<p class=\"h-title\">" + esc(topTheme.theme) + "</p><p>" + esc(topTheme.description) + "</p><button class=\"ghost small\" data-goto=\"team\" type=\"button\">View team coaching →</button>" : "<p>No themes identified.</p>") +
       "</div>";
     html += "<div class=\"card highlight-card\"><h4>Worth a check-in</h4>" +
-      (attention ? "<p class=\"h-title\">" + esc(attention.name) + "</p><p>" + (attention.recurring_issues[0] ? esc(attention.recurring_issues[0]) : "See coaching brief for details.") + "</p><button class=\"ghost small\" data-goto=\"individual\" data-trainee=\"" + esc(attention.name) + "\" type=\"button\">View coaching brief →</button>" : "<p>No individual data identified.</p>") +
+      (attention ? "<p class=\"h-title\">" + esc(who(attention.name)) + "</p><p>" + (attention.recurring_issues[0] ? esc(attention.recurring_issues[0]) : "See coaching brief for details.") + "</p><button class=\"ghost small\" data-goto=\"individual\" data-trainee=\"" + esc(attention.name) + "\" type=\"button\">View coaching brief →</button>" : "<p>No individual data identified.</p>") +
       "</div>";
     html += "</div>";
     el.overviewBody.innerHTML = html;
@@ -1407,7 +1407,7 @@
 
   function traineeBriefHtml(t, headers, rows, title, metaLine){
     var tally = traineeTally(t.name, headers, rows);
-    return "<h3>" + esc(title || t.name) + "</h3>" +
+    return "<h3>" + esc(title || who(t.name)) + "</h3>" +
       "<div class=\"trainee-meta\">" + (metaLine ? metaLine + " &middot; " : "") + (t.audit_count ? t.audit_count + " audit" + (t.audit_count === 1 ? "" : "s") + " reviewed" : "Coaching brief") +
         (tally && tally.total ? " &middot; <b>Score " + pctText(tally) + "</b> (" + esc(passDetail(tally)) + ")" : "") +
       "</div>" +
@@ -1520,7 +1520,7 @@
         if (entry.weeks[week]) return;
         var brief = briefs.filter(function(t){ return t.name.trim().toLowerCase() === k; })[0] || null;
         entry.weeks[week] = { week: week, doc: doc, brief: brief, headers: headers, rows: rowsByKey[k] };
-        if (!entry.name) entry.name = brief ? brief.name : (rowsByKey[k][0] ? String(rowsByKey[k][0][nameIdx]).trim() : k);
+        if (!entry.name) entry.name = who(brief ? brief.name : (rowsByKey[k][0] ? String(rowsByKey[k][0][nameIdx]).trim() : k));
       });
     });
     return index;
@@ -1732,6 +1732,17 @@
     var t = state.trainees.filter(function(x){ return (x.crm_name || "").trim().toLowerCase() === k || (x.name || "").trim().toLowerCase() === k; })[0];
     return t ? t.name : crmOrName;
   }
+  // A QA sheet cell as shown: the trainee/CRM-name column becomes the roster short name.
+  function isWhoCol(h){ return /crm|trainee|agent|^\s*name\s*$/i.test(String(h || "")) && !/markdown|comment|note|feedback/i.test(String(h || "")); }
+  function cellShow(h, v){ return isWhoCol(h) ? who(v) : v; }
+  // What to show for a CRM name or a name from a QA sheet: the roster trainee's short name, never the CRM name.
+  function who(crmOrName){
+    var k = String(crmOrName || "").trim().toLowerCase();
+    if (!k) return "";
+    var t = state.trainees.filter(function(x){ return (x.crm_name || "").trim().toLowerCase() === k || (x.name || "").trim().toLowerCase() === k; })[0];
+    if (t) return t.name;
+    return /\s/.test(k) && window.shortName ? window.shortName(crmOrName) : "Not on roster";
+  }
 
   function docLabel(d){
     return "Week " + d.week + " — " + (d.target_label || "?") + (d.mode === "cohort" ? " (cohort pull)" : d.mode === "trainee" ? " (individual pull)" : "");
@@ -1861,7 +1872,7 @@
         (d.analyzed_at ? "" : ", not analyzed") + (isArtifactOwner ? (kbReports[d.id] ? ", knowledge gap report: yes" : ", knowledge gap report: none") : "");
     }).join("\n") : "- (none saved yet)") + "\n\n";
 
-    var tail = "\n\n## The coach's request\n" + q;
+    var tail = "\n\n## Privacy\nRefer to trainees only by their roster name (first name and last initial, e.g. Laura A.). Never write a CRM name or an email address; where the data only has a CRM name, use the roster name that matches it, or say \"a trainee not on the roster\".\n\n## The coach's request\n" + q;
     var out = head + roster + index;
     var budget = ASK_BYTE_BUDGET - byteLen(tail);
     function tryAdd(block, label){
@@ -2382,7 +2393,7 @@
     }
   }
 
-  // Search the trainee roster by name, work email, CRM name, team lead or department.
+  // Search the trainee roster by name, team lead or department.
   function filterRosterRows(){
     var q = String(state.rosterSearch || "").trim().toLowerCase();
     var rows = rosterHost ? rosterHost.querySelectorAll("tr[data-roster-row]") : [];
@@ -2445,10 +2456,10 @@
       rosterHtml = "<p class=\"hint\">No trainees added yet.</p>";
     } else {
       rosterHtml =
-        "<div class=\"roster-table-wrap\"><table class=\"preview\"><thead><tr><th>Name</th><th>Work email</th><th>CRM name</th><th>Team lead</th><th>Department</th><th></th></tr></thead><tbody>" +
+        "<div class=\"roster-table-wrap\"><table class=\"preview\"><thead><tr><th>Name</th><th>Team lead</th><th>Department</th><th></th></tr></thead><tbody>" +
           state.trainees.map(function(t){
-            var hay = [t.name, t.email, t.crm_name, t.team_lead, t.department].join(" ").toLowerCase();
-            return "<tr data-roster-row=\"" + esc(hay) + "\"><td><span class=\"t-namecell\">" + avatarHtml(t, 28) + "<button type=\"button\" class=\"td-name\" data-td-trainee=\"" + esc(t.id) + "\" title=\"Open " + esc(t.name) + "'s details\">" + esc(t.name) + "</button></span></td><td>" + esc(t.email || "") + "</td><td>" + esc(t.crm_name) + "</td><td>" + esc(t.team_lead) + "</td><td>" + esc(t.department) + "</td>" +
+            var hay = [t.name, t.team_lead, t.department].join(" ").toLowerCase();
+            return "<tr data-roster-row=\"" + esc(hay) + "\"><td><span class=\"t-namecell\">" + avatarHtml(t, 28) + "<button type=\"button\" class=\"td-name\" data-td-trainee=\"" + esc(t.id) + "\" title=\"Open " + esc(t.name) + "'s details\">" + esc(t.name) + "</button></span></td><td>" + esc(t.team_lead) + "</td><td>" + esc(t.department) + "</td>" +
               "<td class=\"kebab-cell\"><button class=\"kebab-btn\" data-kebab-trainee=\"" + esc(t.id) + "\" title=\"More options\" type=\"button\">⋮</button></td></tr>";
           }).join("") +
         "</tbody></table></div>";
@@ -2459,8 +2470,8 @@
           "<button class=\"ghost small\" id=\"bulkTraineeBtn\" style=\"margin-left:auto;\" type=\"button\">Bulk add</button>" +
           "<button class=\"primary small\" id=\"addTraineeBtn\" style=\"margin-left:8px;\" type=\"button\">+ Add trainee</button>" +
         "</div>" +
-        "<p class=\"hint\">One record per trainee, so Coaching can match the CRM name on a QA audit back to a real person, their team lead and department. Team lead and department are picked from the lists on their own tabs.</p>" +
-        (state.trainees.length ? "<div class=\"roster-search\"><input type=\"search\" id=\"rosterSearch\" placeholder=\"Search name, email, CRM name, team lead or department\" aria-label=\"Search trainees\" value=\"" + esc(state.rosterSearch || "") + "\"><span class=\"hint\" id=\"rosterSearchNote\" role=\"status\"></span></div>" : "") +
+        "<p class=\"hint\">One record per trainee. Names show as first name and last initial. The work email and CRM name entered when a trainee is added are kept behind the scenes (QA and Speed matching, Slack, agent sign-in) and are never shown. Team lead and department are picked from the lists on their own tabs.</p>" +
+        (state.trainees.length ? "<div class=\"roster-search\"><input type=\"search\" id=\"rosterSearch\" placeholder=\"Search name, team lead or department\" aria-label=\"Search trainees\" value=\"" + esc(state.rosterSearch || "") + "\"><span class=\"hint\" id=\"rosterSearchNote\" role=\"status\"></span></div>" : "") +
         rosterHtml +
       "</div>";
   }
@@ -2534,9 +2545,11 @@
   function traineeModalFields(t){
     var editing = !!t;
     t = t || { name: "", email: "", crm_name: "", team_lead: "", department: "", nesting_status: "" };
-    return photoField(t) + "<div class=\"field\"><label for=\"nt-name\">Name</label><input type=\"text\" id=\"nt-name\" placeholder=\"Jordan Diaz\" value=\"" + esc(t.name) + "\"></div>" +
-      "<div class=\"field\"><label for=\"nt-email\">Work email</label><input type=\"email\" id=\"nt-email\" placeholder=\"jordan.diaz@company.com\" value=\"" + esc(t.email || "") + "\"></div>" +
-      "<div class=\"field\"><label for=\"nt-crm\">CRM name</label><input type=\"text\" id=\"nt-crm\" placeholder=\"As it appears in the QA sheet\" value=\"" + esc(t.crm_name) + "\"></div>" +
+    // Work email and CRM name are never shown. The email is asked for only when adding a trainee (or when one
+    // has none on file); the CRM name comes from it. Both stay on the record for QA/Speed matching, Slack and sign-in.
+    var askEmail = !editing || !(t.email || "").trim();
+    return photoField(t) + "<div class=\"field\"><label for=\"nt-name\">Name</label><input type=\"text\" id=\"nt-name\" placeholder=\"Jordan D.\" value=\"" + esc(t.name) + "\"><p class=\"hint\" style=\"margin:4px 0 0;\">Saved as first name and last initial, e.g. Jordan D.</p></div>" +
+      (askEmail ? "<div class=\"field\"><label for=\"nt-email\">Work email <span class=\"hint\">(" + (editing ? "none on file; " : "") + "used for Slack, QA matching and agent sign-in, never shown)</span></label><input type=\"email\" id=\"nt-email\" placeholder=\"jordan.diaz@company.com\" value=\"\" autocomplete=\"off\"></div>" : "") +
       selectField("nt-lead", "Team lead", state.teamLeads, "Add a Team Lead first", t.team_lead) +
       selectField("nt-dept", "Department", state.departments, "Add a Department first", t.department) +
       (editing
@@ -2563,7 +2576,6 @@
   function parseBulkTrainees(text){
     var existing = {};
     state.trainees.forEach(function(t){
-      existing["n:" + String(t.name || "").trim().toLowerCase()] = true;
       if ((t.email || "").trim()) existing["e:" + t.email.trim().toLowerCase()] = true;
       if ((t.crm_name || "").trim()) existing["c:" + t.crm_name.trim().toLowerCase()] = true;
     });
@@ -2576,7 +2588,9 @@
       if (!email && /^name\b/i.test(name)) return; // a header row
       if (!name || !isEmail(email)){ out.invalid.push(line.trim()); return; }
       var crm = crmFromEmail(email);
-      var keys = ["n:" + name.toLowerCase(), "e:" + email.toLowerCase(), "c:" + crm.toLowerCase()];
+      name = window.shortName ? window.shortName(name) : name;
+      // Short names can repeat (two "Maria S."), so duplicates are spotted by email and CRM name only.
+      var keys = ["e:" + email.toLowerCase(), "c:" + crm.toLowerCase()];
       if (keys.some(function(k){ return existing[k]; })){ out.duplicates.push(name); return; }
       keys.forEach(function(k){ existing[k] = true; });
       out.rows.push({ name: name, email: email, crm_name: crm });
@@ -2590,7 +2604,7 @@
       selectField("bulk-lead", "Team lead", state.teamLeads, "Add a Team Lead first", "") +
       selectField("bulk-dept", "Department", state.departments, "Add a Department first", "") +
       "<div class=\"field\"><label for=\"bulk-text\">Trainees</label><textarea id=\"bulk-text\" rows=\"8\" spellcheck=\"false\" placeholder=\"Jordan Diaz, jordan.diaz@company.com&#10;Sam Lee, sam.lee@company.com\"></textarea></div>" +
-      "<p class=\"hint\" style=\"margin:6px 0 0;\">One trainee per line: <b>Name, work email</b>. You can paste two columns straight from a sheet. CRM name is filled in from the email, without the @domain.</p>" +
+      "<p class=\"hint\" style=\"margin:6px 0 0;\">One trainee per line: <b>Name, work email</b>. You can paste two columns straight from a sheet. Names are saved as first name and last initial; the email (and the CRM name taken from it) is kept for Slack, QA matching and sign-in but never shown.</p>" +
       "<p class=\"hint\" id=\"bulkPreview\" style=\"margin:8px 0 0;\"></p>" +
       "<div class=\"modal-actions\">" +
         "<button class=\"ghost small\" id=\"cancelBulkBtn\" type=\"button\">Cancel</button>" +
@@ -2603,7 +2617,7 @@
     function update(){
       parsed = parseBulkTrainees(box.value);
       var bits = [];
-      if (parsed.rows.length) bits.push(parsed.rows.length + " ready to add (" + parsed.rows.map(function(r){ return r.name + " → " + r.crm_name; }).join(", ") + ")");
+      if (parsed.rows.length) bits.push(parsed.rows.length + " ready to add (" + parsed.rows.map(function(r){ return r.name; }).join(", ") + ")");
       if (parsed.duplicates.length) bits.push("already on the roster, skipped: " + parsed.duplicates.join(", "));
       if (parsed.invalid.length) bits.push("needs a name and a valid email: " + parsed.invalid.join(" | "));
       preview.textContent = bits.join(" · ");
@@ -2675,9 +2689,10 @@
   }
 
   function saveTrainee(editId){
-    var name = ((document.getElementById("nt-name") || {}).value || "").trim();
-    var crm = ((document.getElementById("nt-crm") || {}).value || "").trim();
-    var email = ((document.getElementById("nt-email") || {}).value || "").trim();
+    var name = window.shortName ? window.shortName(((document.getElementById("nt-name") || {}).value || "").trim()) : ((document.getElementById("nt-name") || {}).value || "").trim();
+    var emailEl = document.getElementById("nt-email");
+    var crm = "";
+    var email = ((emailEl || {}).value || "").trim();
     if (email && !isEmail(email)){
       var st = document.getElementById("traineeSaveStatus");
       if (st){ st.textContent = "Check the work email address."; st.className = "save-status err"; }
@@ -2692,10 +2707,14 @@
       return;
     }
     var nestingEl = document.getElementById("nt-nesting");
-    var record = { name: name, email: email, crm_name: crm, team_lead: lead, department: dept };
+    var record = { name: name, team_lead: lead, department: dept };
+    // Email and CRM name are written only when an email was typed (a new trainee, or one with none on file); an edit
+    // otherwise leaves the stored ones as they are.
+    if (email){ record.email = email; record.crm_name = crm; }
+    else if (!editId){ record.email = ""; record.crm_name = ""; }
     if (nestingEl) record.nesting_status = nestingEl.value;
-    if (pendingPhoto !== undefined) record.photo = pendingPhoto;
     else if (!editId) record.nesting_status = "";
+    if (pendingPhoto !== undefined) record.photo = pendingPhoto;
 
     if (!dbFn || (editId && String(editId).indexOf("local-") === 0)){
       if (editId){
@@ -2972,12 +2991,12 @@
       var name = (r[idx] || "").trim();
       if (!name) return;
       var key = name.toLowerCase();
-      if (!byKey[key]){ byKey[key] = { name: name, rawRows: [], analysis: null }; order.push(key); }
+      if (!byKey[key]){ byKey[key] = { name: who(name), rawRows: [], analysis: null }; order.push(key); }
       byKey[key].rawRows.push(r);
     });
     (pick.trainees || []).forEach(function(t){
       var key = (t.name || "").trim().toLowerCase();
-      if (!byKey[key]){ byKey[key] = { name: t.name, rawRows: [], analysis: null }; order.push(key); }
+      if (!byKey[key]){ byKey[key] = { name: who(t.name), rawRows: [], analysis: null }; order.push(key); }
       byKey[key].analysis = t;
     });
     return order.map(function(k){ return byKey[k]; });
@@ -3014,13 +3033,13 @@
     var commentCols = headers.map(function(h){ return /markdown|comment|note|feedback/i.test(h); });
     var rowsHtml = entry.rawRows.length
       ? "<div style=\"overflow:auto;" + (fullPage ? "" : "max-height:340px;") + "border:1px solid var(--line);border-radius:10px;\"><table class=\"preview" + (fullPage ? " full-text" : "") + "\"><thead><tr>" +
-          headers.map(function(h){ return "<th>" + esc(h) + "</th>"; }).join("") +
+          headers.map(function(h){ return "<th>" + esc(isWhoCol(h) ? "Trainee" : h) + "</th>"; }).join("") +
         "</tr></thead><tbody>" +
           entry.rawRows.map(function(r){
             return "<tr>" + r.map(function(c, i){
               return commentCols[i]
                 ? "<td class=\"comment-col\">" + esc(readableComment(c)) + "</td>"
-                : "<td>" + esc(c) + "</td>";
+                : "<td>" + esc(cellShow(headers[i], c)) + "</td>";
             }).join("") + "</tr>";
           }).join("") +
         "</tbody></table></div>"
@@ -4582,7 +4601,8 @@
         }), function(){ /* leave the last-known theme applied */ });
 
         dbFn.collection("trainees").orderBy("name", "asc").onSnapshot(onChangedSnapshot(function(snap){
-          state.trainees = snap.docs.map(function(d){ return Object.assign({ id: d.id }, thawed(d.data())); });
+          // Every trainee name is shown as first name + last initial, wherever it's read from.
+          state.trainees = snap.docs.map(function(d){ var t = Object.assign({ id: d.id }, thawed(d.data())); t.name = window.shortName ? window.shortName(t.name) : t.name; return t; });
           renderAll();
         }), function(){ /* leave the last-known roster in place */ });
 
@@ -5703,6 +5723,7 @@
     // Add a trainee to the roster (Settings → Roster). Resolves with the new trainee's id.
     addTrainee: function(fields){
       var record = Object.assign({ name: "", email: "", crm_name: "", team_lead: "", department: "", nesting_status: "", created_at: new Date().toISOString() }, fields);
+      if (window.shortName) record.name = window.shortName(record.name);
       if (!dbFn){
         var id = "local-t" + Date.now() + Math.random().toString(36).slice(2, 5);
         state.trainees = state.trainees.concat([Object.assign({ id: id }, record)]);
@@ -5712,6 +5733,7 @@
       return dbFn.collection("trainees").add(record).then(function(ref){ return ref.id; });
     },
     updateTrainee: function(id, fields){
+      if (fields && typeof fields.name === "string" && window.shortName) fields = Object.assign({}, fields, { name: window.shortName(fields.name) });
       if (!dbFn || String(id).indexOf("local-") === 0){
         state.trainees = state.trainees.map(function(t){ return t.id === id ? Object.assign({}, t, fields) : t; });
         renderAll();

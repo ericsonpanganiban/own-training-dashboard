@@ -1176,6 +1176,17 @@ function cohortDetailHtml(c, s, members) {
 // A trainee's Active / Inactive status in their cohort (stored on the trainee; a trainee
 // belongs to one cohort). Active is the default.
 const isInactive = (t) => t.cohort_status === "inactive";
+// Names are shown as first name + last initial ("Laura Atehortua" -> "Laura A."). A trailing all-lowercase
+// token (a CRM name pasted after the name, e.g. "Alma Fernandez almafernandez") is ignored. Idempotent.
+function shortName(full) {
+  const words = String(full == null ? "" : full).trim().split(/\s+/).filter(Boolean);
+  while (words.length > 1 && /^[a-z0-9._-]+$/.test(words[words.length - 1])) words.pop();
+  if (!words.length) return "";
+  const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+  if (words.length === 1) return cap(words[0]);
+  return `${cap(words[0])} ${words[words.length - 1].charAt(0).toUpperCase()}.`;
+}
+window.shortName = shortName;
 
 // ---- Trainee status: set by hand, or projected automatically from the cohort's team goals ----
 const TRAINEE_STATUSES = [
@@ -1623,7 +1634,7 @@ function traineeGroupsHtml(c, members) {
   const item = (t) => {
     const active = !isInactive(t);
     return `<li class="${active ? "" : "is-inactive"}">
-      <span><button type="button" class="td-name" data-td-trainee="${escapeHtml(t.id)}" title="Open ${escapeHtml(t.name)}'s details">${escapeHtml(t.name)}</button> ${statusBadgeHtml(t)}<small>${escapeHtml(t.crm_name || "No CRM name")}</small></span>
+      <span><button type="button" class="td-name" data-td-trainee="${escapeHtml(t.id)}" title="Open ${escapeHtml(t.name)}'s details">${escapeHtml(t.name)}</button> ${statusBadgeHtml(t)}${(t.email || t.crm_name) ? "" : `<small>No work email on file</small>`}</span>
       <span class="member-actions">
         ${lastActivityHtml(t, c)}
         <button type="button" class="status-pill${active ? " on" : ""}" data-toggle-active="${escapeHtml(t.id)}" aria-pressed="${active}" title="${active ? "Click to set Inactive" : "Click to set Active"}">${active ? "Active" : "Inactive"}</button>
@@ -1716,7 +1727,7 @@ async function exportCohort(el, cohortId) {
     const weeks = [...weekSet].sort(weekSort);
     const speedLabel = "Speed";
     const pctOf = (w) => (w.total ? `${Math.round((w.pass / w.total) * 100)}%` : "");
-    const head = ["Trainee", "CRM name", "Status", "Department", "Team lead", "Overall QA %", "QA audits", ...weeks.flatMap((w) => [`Week ${w} QA %`, `Week ${w} ${speedLabel} (min/ticket)`, `Week ${w} Hours`, `Week ${w} Cleared`]), `Average ${speedLabel}`];
+    const head = ["Trainee", "Status", "Department", "Team lead", "Overall QA %", "QA audits", ...weeks.flatMap((w) => [`Week ${w} QA %`, `Week ${w} ${speedLabel} (min/ticket)`, `Week ${w} Hours`, `Week ${w} Cleared`]), `Average ${speedLabel}`];
     const perfRows = [head];
     members.forEach((t, i) => {
       const qaBy = new Map(perf[i].weeks.map((w) => [String(w.week), w]));
@@ -1724,7 +1735,7 @@ async function exportCohort(el, cohortId) {
       const all = perf[i].weeks.reduce((a, w) => ({ pass: a.pass + w.pass, total: a.total + w.total }), { pass: 0, total: 0 });
       const spVals = spd[i].weeks.map((w) => w.value).filter((v) => v != null);
       perfRows.push([
-        t.name, t.crm_name || "", status(t), t.department || "", t.team_lead || "",
+        t.name, status(t), t.department || "", t.team_lead || "",
         pctOf(all), perf[i].weeks.reduce((n, w) => n + w.audits, 0),
         ...weeks.flatMap((w) => [qaBy.has(w) ? pctOf(qaBy.get(w)) : "", spBy.get(w)?.value != null ? Math.round(spBy.get(w).value * 100) / 100 : "", spBy.has(w) ? Math.round(spBy.get(w).hours * 100) / 100 : "", spBy.has(w) ? spBy.get(w).tickets : ""]),
         spVals.length ? Math.round((spVals.reduce((a, b) => a + b, 0) / spVals.length) * 100) / 100 : "",
@@ -1732,14 +1743,14 @@ async function exportCohort(el, cohortId) {
     });
     say("Collecting notes…", true);
     const noteLists = await Promise.all(members.map((t) => loadNotesOnce(cc, t.id)));
-    const noteRows = [["Trainee", "CRM name", "Status", "Type", "Date", "Edited", "Note"]];
+    const noteRows = [["Trainee", "Status", "Type", "Date", "Edited", "Note"]];
     let unreadable = 0;
     members.forEach((t, i) => {
       const list = noteLists[i];
       if (!list) return void unreadable++;
       NOTE_SPACES.forEach((sp) =>
         list.filter((n) => n.category === sp.key).forEach((n) =>
-          noteRows.push([t.name, t.crm_name || "", status(t), sp.title.replace(" Notes", ""), fmtStamp(n.created_at), n.updated_at ? fmtStamp(n.updated_at) : "", n.text])
+          noteRows.push([t.name, status(t), sp.title.replace(" Notes", ""), fmtStamp(n.created_at), n.updated_at ? fmtStamp(n.updated_at) : "", n.text])
         )
       );
     });
@@ -2158,7 +2169,7 @@ function openPerformance(content, traineeId) {
     const all = weeks.reduce((a, x) => ({ pass: a.pass + x.pass, total: a.total + x.total }), { pass: 0, total: 0 });
     if (!weeks.length && !p.loaded) return `<p class="muted">Loading saved QA weeks…</p>`;
     if (!weeks.length)
-      return `<p class="muted">No saved QA weeks for ${escapeHtml(p.name)} yet${p.crm ? ` (CRM name “${escapeHtml(p.crm)}”)` : ""}. In Metrics and Coaching, request this trainee's cohort in QA Data Request and save the week.${p.crm ? "" : " Add their CRM name in Settings → Roster so their audits can be matched."}</p>`;
+      return `<p class="muted">No saved QA weeks for ${escapeHtml(p.name)} yet. In Metrics and Coaching, request this trainee's cohort in QA Data Request and save the week.${p.crm ? "" : " Add their work email in Settings → Roster so their audits can be matched."}</p>`;
     return `
       <div class="perf-head">
         <div class="perf-summary">
@@ -2182,7 +2193,7 @@ function openPerformance(content, traineeId) {
     if (!sp.configured)
       return `<p class="muted">No Speed sheet is set up yet. Add its Google Sheet link in Settings → Speed Productivity Sheet.</p>`;
     if (!sp.weeks.length)
-      return `<p class="muted">${sp.pulled ? `No Speed days for ${escapeHtml(sp.name)} in the weeks pulled so far${sp.crm ? ` (CRM name “${escapeHtml(sp.crm)}”)` : ""}.${sp.crm ? "" : " Add their CRM name in Settings → Roster so their rows can be matched."}` : "No Speed weeks pulled yet. Pull a week in Metrics and Coaching → Speed."}</p>`;
+      return `<p class="muted">${sp.pulled ? `No Speed days for ${escapeHtml(sp.name)} in the weeks pulled so far.${sp.crm ? "" : " Add their work email in Settings → Roster so their rows can be matched."}` : "No Speed weeks pulled yet. Pull a week in Metrics and Coaching → Speed."}</p>`;
     if (!sp.weeks.some((x) => x.week === view.sweek)) view.sweek = sp.weeks[0].week;
     const w = sp.weeks.find((x) => x.week === view.sweek);
     const vals = sp.weeks.map((x) => x.value).filter((v) => v != null);
@@ -3460,7 +3471,7 @@ function openNotes(content, traineeId) {
     const noteId = sharing.id;
     try {
       const userId = await slack.userIdFor(trainee);
-      if (!userId) return set(`Couldn't find a Slack account for ${trainee.email}. Check the work email in Settings → Roster.`);
+      if (!userId) return set(`Couldn't find a Slack account for ${trainee.name}. Check that their work email in Settings → Roster is right.`);
       set("Sending…", true);
       await slack.sendDirect(userId, message);
       await cc.notes.mark(traineeId, noteId, { slack_sent_at: new Date().toISOString() }).catch(() => {});
@@ -3607,9 +3618,8 @@ function openEditTrainee(content, traineeId) {
   sheet.innerHTML = `
     <form class="sheet-card" novalidate>
       <h3>Edit trainee</h3>
-      <label class="field"><span>Name</span><input id="et-name" type="text" value="${escapeHtml(t.name || "")}" /></label>
-      <label class="field"><span>Work email</span><input id="et-email" type="email" value="${escapeHtml(t.email || "")}" placeholder="jordan.diaz@company.com" /></label>
-      <label class="field"><span>CRM name</span><input id="et-crm" type="text" value="${escapeHtml(t.crm_name || "")}" placeholder="As it appears in the QA sheet" /></label>
+      <label class="field"><span>Name <small class="muted">(first name and last initial)</small></span><input id="et-name" type="text" value="${escapeHtml(t.name || "")}" /></label>
+      ${(t.email || "").trim() ? "" : `<label class="field"><span>Work email <small class="muted">(none on file; used for Slack, QA matching and sign-in, never shown)</small></span><input id="et-email" type="email" value="" placeholder="jordan.diaz@company.com" autocomplete="off" /></label>`}
       <label class="field"><span>Department</span>${select("et-dept", departments, t.department, "— None —")}</label>
       <label class="field"><span>Team Lead</span>${select("et-lead", teamLeads, t.team_lead, "— None —")}</label>
       <label class="field"><span>Nesting status</span><select id="et-nesting">${Object.entries(NESTING_LABELS)
@@ -3628,17 +3638,19 @@ function openEditTrainee(content, traineeId) {
   sheet.addEventListener("keydown", (e) => e.key === "Escape" && close());
   sheet.querySelector("form").addEventListener("submit", (e) => {
     e.preventDefault();
-    const name = $("#et-name").value.trim();
+    const name = shortName($("#et-name").value.trim());
     if (!name) {
       $("#et-status").textContent = "Name is required.";
       return;
     }
     $("#et-status").textContent = "Saving…";
     cc.logActivity(traineeId, "profile", "Edited the trainee's profile");
+    const newEmail = ($("#et-email")?.value || "").trim();
+    if (newEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) return void ($("#et-status").textContent = "Check the work email address.");
     cc.updateTrainee(traineeId, {
       name,
-      email: $("#et-email").value.trim(),
-      crm_name: $("#et-crm").value.trim() || ($("#et-email").value.includes("@") ? $("#et-email").value.trim().split("@")[0] : ""),
+      // The stored work email and CRM name are never shown; they change only when one is added here.
+      ...(newEmail ? { email: newEmail, crm_name: newEmail.split("@")[0] } : {}),
       department: $("#et-dept").value,
       team_lead: $("#et-lead").value,
       nesting_status: $("#et-nesting").value,

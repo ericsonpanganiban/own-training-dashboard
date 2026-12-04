@@ -228,7 +228,7 @@
         return pool.slice().sort((a, b) => (inactive(a) - inactive(b)) || String(a.name).localeCompare(String(b.name))).map((t) => {
           const email = String(t.email || "").trim();
           return `<tr class="${inactive(t) ? "is-inactive" : ""}"><td>${esc(t.name)}${inactive(t) ? " <small>(Inactive)</small>" : ""}</td>
-            <td>${email ? esc(email) : `<span class="ag-warn">No work email. Add it in Settings → Roster.</span>`}</td>
+            <td>${email ? `<span class="muted">Can sign in</span>` : `<span class="ag-warn">No work email on file. Add it in Settings → Roster.</span>`}</td>
             <td class="ag-acts">${inactive(t) ? `<span class="muted">Agent view off (Inactive)</span>` : email ? `<button type="button" class="linkish" data-ag-copyinv="${esc(t.id)}">Copy invite</button> · <button type="button" class="linkish" data-ag-slackinv="${esc(t.id)}">Send on Slack</button>` : ""}</td></tr>`;
         }).join("");
       };
@@ -244,7 +244,7 @@
           <div class="ag-bar"><label for="agCohort">Class</label><select id="agCohort"><option value="">All classes</option>${cohorts.map((c) => `<option value="${esc(c.id)}"${c.id === ui.cohort ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
             <label for="agUrl">Agent page link</label><input id="agUrl" type="url" placeholder="Leave empty to invite agents to this dashboard" value="${esc(ui.url)}" style="min-width:300px"><button type="button" class="btn" data-ag-saveurl>Save link</button></div>
         </div>
-        <div class="ag-tablewrap"><table class="ag-table ag-access"><thead><tr><th>Agent</th><th>Work email</th><th></th></tr></thead><tbody>${accessRows()}</tbody></table></div>
+        <div class="ag-tablewrap"><table class="ag-table ag-access"><thead><tr><th>Agent</th><th>Sign-in</th><th></th></tr></thead><tbody>${accessRows()}</tbody></table></div>
         <div class="ag-actions">
           <button type="button" class="btn btn-primary" data-ag-build${ui.busy ? " disabled" : ""}>${ui.busy ? "Building…" : "Build agent data"}</button>
           ${b ? `<button type="button" class="btn" data-ag-download>Download the locked data</button>` : ""}
@@ -273,7 +273,7 @@
       const inviteText = (t) => {
         const first = String(t.name || "").split(/\s+/)[0] || "there";
         const link = ui.url || location.href.split("#")[0];
-        return `Hi ${first}, your training scorecard is ready: ${link}\nSign in with your work email (${String(t.email || "").trim()}).\nIt shows your goals, attendance, QA, Speed, quizzes, spot checks and coaching.`;
+        return `Hi ${first}, your training scorecard is ready: ${link}\nSign in with your work email.\nIt shows your goals, attendance, QA, Speed, quizzes, spot checks and coaching.`;
       };
       const traineeById = (id) => roster().trainees.find((t) => t.id === id);
 

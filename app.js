@@ -1186,6 +1186,13 @@ function shortName(full) {
   return `${cap(words[0])} ${words[words.length - 1].charAt(0).toUpperCase()}.`;
 }
 window.shortName = shortName;
+// A spot check's feedback as one text: the single Feedback box, or (older checks) their Comms and Resolution boxes.
+function spotFeedback(x) {
+  if (!x) return "";
+  if (String(x.feedback || "").trim()) return String(x.feedback).trim();
+  return [x.comms && `Comms: ${String(x.comms).trim()}`, x.resolution && `Resolution: ${String(x.resolution).trim()}`].filter(Boolean).join("\n");
+}
+window.spotFeedback = spotFeedback;
 
 // ---- Trainee status: set by hand, or projected automatically from the cohort's team goals ----
 const TRAINEE_STATUSES = [
@@ -2248,8 +2255,8 @@ function openPerformance(content, traineeId) {
         <button type="button" class="btn" data-spot-pingall${busy.pingall || !waiting.length ? " disabled" : ""} title="Slack a reminder for every spot check still waiting for a reply">${busy.pingall ? "Pinging…" : `Ping ${waiting.length ? waiting.length + " waiting" : "no-replies"}`}</button></div></div>
       ${msg}
       ${an ? `<div class="perf-detail"><p><b>Claude's read</b> <small class="muted">analyzed ${escapeHtml(d(an.at))} from ${an.count} spot check${an.count === 1 ? "" : "s"}${an.count !== sc.count ? ` · ${sc.count} now, analyze again to update` : ""}</small></p>${an.trend ? `<p>${escapeHtml(an.trend)}</p>` : ""}<p>${escapeHtml(an.summary)}</p>${an.repeated_mistakes.length ? `<p><b>Repeated mistakes</b></p><ul>${an.repeated_mistakes.map((m) => `<li>${escapeHtml(m.mistake)} <small class="muted">${m.times}×</small></li>`).join("")}</ul>` : ""}${an.themes.length ? `<p><b>Common themes</b></p><ul>${an.themes.map((m) => `<li><b>${escapeHtml(m.title)}</b>: ${escapeHtml(m.detail)}</li>`).join("")}</ul>` : ""}${(an.coaching_focus || []).length ? `<p><b>Coaching focus</b></p><ul>${an.coaching_focus.map((m) => `<li>${escapeHtml(m)}</li>`).join("")}</ul>` : ""}</div>` : ""}
-      <div class="perf-detail"><table class="speed-weeks"><thead><tr><th>Date</th><th>Category</th><th>Score</th><th>Ticket</th><th>Comms</th><th>Resolution</th><th>Trainee reply</th><th></th></tr></thead><tbody>${sc.checks
-        .map((x) => `<tr><td>${escapeHtml(d(x.created_at))}${x.edited_at ? ` <small class="muted">edited</small>` : ""}</td><td>${spotCatName(x)}</td><td><b>${num(Number(x.score))}%</b></td><td>${link(x.ticket)}</td><td>${escapeHtml(x.comms)}</td><td>${escapeHtml(x.resolution)}</td><td>${reply(x)}</td><td><button type="button" class="linkish" data-spot-edit="${escapeHtml(x.id)}">Edit</button></td></tr>`)
+      <div class="perf-detail"><table class="speed-weeks"><thead><tr><th>Date</th><th>Category</th><th>Score</th><th>Ticket</th><th>Feedback</th><th>Trainee reply</th><th></th></tr></thead><tbody>${sc.checks
+        .map((x) => `<tr><td>${escapeHtml(d(x.created_at))}${x.edited_at ? ` <small class="muted">edited</small>` : ""}</td><td>${spotCatName(x)}</td><td><b>${num(Number(x.score))}%</b></td><td>${link(x.ticket)}</td><td><div class="spot-fb">${escapeHtml(spotFeedback(x))}</div></td><td>${reply(x)}</td><td><button type="button" class="linkish" data-spot-edit="${escapeHtml(x.id)}">Edit</button></td></tr>`)
         .join("")}</tbody></table></div>`;
   };
   // Spot Check tab actions: run a promise, show its message, redraw.
@@ -2275,8 +2282,7 @@ function openPerformance(content, traineeId) {
       <h4>Edit spot check</h4>
       <label>Applies to<select data-mf="catkey">${/:$/.test(f.catkey) ? `<option value="${escapeHtml(f.catkey)}" selected>${f.catkey.startsWith("quiz") ? "Quiz" : "Nesting"} (no week)</option>` : ""}${SPOT_CAT_OPTS.map(([v, l]) => `<option value="${v}"${f.catkey === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
       <label>Ticket link<input data-mf="ticket" value="${escapeHtml(f.ticket)}" placeholder="https://…" autocomplete="off"></label>
-      <label>Feedback on Comms<textarea data-mf="comms" rows="3">${escapeHtml(f.comms)}</textarea></label>
-      <label>Feedback on Resolution<textarea data-mf="resolution" rows="3">${escapeHtml(f.resolution)}</textarea></label>
+      <label>Feedback<textarea data-mf="feedback" class="spot-fb-input" rows="12">${escapeHtml(f.feedback || "")}</textarea></label>
       <label>Score <small class="muted">0–100</small><input data-mf="score" value="${escapeHtml(f.score)}" inputmode="decimal" autocomplete="off" style="max-width:120px"></label>
       <p class="muted"><small>Saves the changes only. Nothing is sent on Slack. Choosing a Nesting category moves this out of the Quiz tab.</small></p>
       ${f.error ? `<p class="bad-text" role="alert">${escapeHtml(f.error)}</p>` : ""}
@@ -2344,7 +2350,7 @@ function openPerformance(content, traineeId) {
     const items = d.items.slice(0, 40).map((x) => ({
       quiz: x.title, type: x.type, week: trainingWeekOf(x) || undefined, date: String(x.sent_at || "").slice(0, 10), status: x.status,
       score: x.pct == null ? null : x.pct, passing: x.passing, entered_by_hand: !!(x.manual || x.scoreEntered), note: x.note || undefined,
-      spot_check_feedback: x.spot ? { comms: x.comms, resolution: x.resolution } : undefined,
+      spot_check_feedback: x.spot ? spotFeedback(x) : undefined,
       missed_questions: (x.missed || []).slice(0, 8).map((m) => ({ question: m.question, answered: m.answer || "", correct: m.correct })),
     }));
     return { average: d.avg, weighted_average: d.weighted, taken: d.taken, sent: d.sent, quiz_goal: cohortOf()?.team_goals?.quiz ?? null, quizzes: items };
@@ -2695,8 +2701,8 @@ function openPerformance(content, traineeId) {
       return rows;
     }
     if (view.mode === "spot") {
-      const rows = [["Trainee", "Date", "Category", "Ticket", "Feedback on Comms", "Feedback on Resolution", "Score %", "Trainee reply"]];
-      cc.traineeSpot(traineeId).nesting.slice().reverse().forEach((x) => rows.push([name, (x.created_at || "").slice(0, 10), spotCatName(x), x.ticket, x.comms, x.resolution, x.score, x.reply || ""]));
+      const rows = [["Trainee", "Date", "Category", "Ticket", "Feedback", "Score %", "Trainee reply"]];
+      cc.traineeSpot(traineeId).nesting.slice().reverse().forEach((x) => rows.push([name, (x.created_at || "").slice(0, 10), spotCatName(x), x.ticket, spotFeedback(x), x.score, x.reply || ""]));
       return rows;
     }
     if (view.mode === "quiz") {
@@ -2742,7 +2748,7 @@ function openPerformance(content, traineeId) {
     if (mode === "spot") {
       const sc = cc.traineeSpot(traineeId);
       if (!sc.nesting.length) return { error: "No nesting spot checks to build coaching from yet." };
-      return { label: "Spot Check", data: { area: "Nesting spot checks", average: sc.avg, analysis: sc.analysis || null, checks: sc.nesting.slice().reverse().map((x) => ({ date: (x.created_at || "").slice(0, 10), score: x.score, comms_feedback: x.comms, resolution_feedback: x.resolution })) } };
+      return { label: "Spot Check", data: { area: "Nesting spot checks", average: sc.avg, analysis: sc.analysis || null, checks: sc.nesting.slice().reverse().map((x) => ({ date: (x.created_at || "").slice(0, 10), score: x.score, feedback: spotFeedback(x) })) } };
     }
     return { error: "" };
   };
@@ -2963,11 +2969,11 @@ function openPerformance(content, traineeId) {
       }, (r) => spotSay(r.ok ? `Reminder sent on Slack to ${firstName()} ✓${r.err ? ` (${r.err})` : ""}` : r.err || "Nothing to ping.", !r.ok));
     } else if (b.dataset.spotEdit) {
       const it = (view.quiz?.data?.items || []).find((x) => x.spot && x.spotId === b.dataset.spotEdit);
-      if (it) view.quizForm = { spot: it.spotId, catkey: `quiz:${it.week || ""}`, ticket: it.ticket, comms: it.comms, resolution: it.resolution, score: String(it.pct), error: "" };
+      if (it) view.quizForm = { spot: it.spotId, catkey: `quiz:${it.week || ""}`, ticket: it.ticket, feedback: spotFeedback(it), score: String(it.pct), error: "" };
       else {
         const sx = cc.traineeSpot(traineeId).checks.find((x) => x.id === b.dataset.spotEdit);
         if (!sx) return;
-        view.quizForm = { spot: sx.id, catkey: `${sx.category === "quiz" ? "quiz" : "nesting"}:${Number(sx.week) || ""}`, ticket: sx.ticket || "", comms: sx.comms || "", resolution: sx.resolution || "", score: String(sx.score ?? ""), error: "" };
+        view.quizForm = { spot: sx.id, catkey: `${sx.category === "quiz" ? "quiz" : "nesting"}:${Number(sx.week) || ""}`, ticket: sx.ticket || "", feedback: spotFeedback(sx), score: String(sx.score ?? ""), error: "" };
       }
     } else if (b.dataset.runScore) {
       const [qid, rid] = b.dataset.runScore.split("|");
@@ -3042,13 +3048,13 @@ function openPerformance(content, traineeId) {
         f.error = "The score is a percentage from 0 to 100.";
         return draw();
       }
-      if (!f.ticket.trim() || !f.comms.trim() || !f.resolution.trim()) {
-        f.error = "Ticket link and both feedback boxes are needed.";
+      if (!f.ticket.trim() || !String(f.feedback || "").trim()) {
+        f.error = "Ticket link and feedback are needed.";
         return draw();
       }
       view.quizForm = null;
       const [ck, wk] = String(f.catkey || "quiz:").split(":");
-      cc.updateSpotCheck(f.spot, { category: ck === "nesting" ? "nesting" : "quiz", week: wk === "2" ? 2 : wk === "1" ? 1 : 0, ticket: f.ticket.trim(), comms: f.comms.trim(), resolution: f.resolution.trim(), score: pct }).then(() => { view.quiz = null; loadQuiz(); }, () => { view.quizForm = f; f.error = "Couldn't save. Try again."; draw(); });
+      cc.updateSpotCheck(f.spot, { category: ck === "nesting" ? "nesting" : "quiz", week: wk === "2" ? 2 : wk === "1" ? 1 : 0, ticket: f.ticket.trim(), feedback: String(f.feedback || "").trim(), comms: "", resolution: "", score: pct }).then(() => { view.quiz = null; loadQuiz(); }, () => { view.quizForm = f; f.error = "Couldn't save. Try again."; draw(); });
       return draw();
     }
     if (pct == null) {

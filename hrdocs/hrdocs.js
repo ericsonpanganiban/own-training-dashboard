@@ -550,7 +550,7 @@
       const sc = cc.traineeSpot(id);
       if (sc.nesting.length) {
         out.spot.push(`Nesting spot checks: ${sc.nesting.length}; average ${sc.avg == null ? "n/a" : fmtNum(sc.avg) + "%"}.`);
-        sc.nesting.slice(0, 6).forEach((x) => out.spot.push(`${dshort(x.created_at)}: ${x.score}%. Comms: ${clip(x.comms, 160)}; Resolution: ${clip(x.resolution, 160)}. ${x.reply || x.ack_at ? "(acknowledged)" : x.slack_sent_at ? "(no acknowledgement yet)" : ""}`));
+        sc.nesting.slice(0, 6).forEach((x) => out.spot.push(`${dshort(x.created_at)}: ${x.score}%. ${clip(spotFeedback(x), 320)}. ${x.reply || x.ack_at ? "(acknowledged)" : x.slack_sent_at ? "(no acknowledgement yet)" : ""}`));
         if (sc.analysis && sc.analysis.summary) out.spot.push(`Analysis: ${clip(sc.analysis.summary, 300)}${(sc.analysis.repeated_mistakes || []).length ? ` Repeated mistakes: ${sc.analysis.repeated_mistakes.map((m) => `${m.mistake} (${m.times}x)`).join("; ")}.` : ""}`);
       } else out.spot.push("No nesting spot checks on record.");
     } catch (e) { out.spot.push("Spot check data unavailable."); }

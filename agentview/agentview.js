@@ -99,7 +99,7 @@
       qa: { pass: perf.weeks.reduce((a, w) => a + w.pass, 0), total: perf.weeks.reduce((a, w) => a + w.total, 0), weeks: perf.weeks.map((w) => ({ week: w.week, pass: w.pass, total: w.total, strengths: (w.brief && w.brief.strengths) || [], issues: (w.brief && w.brief.recurring_issues) || [] })) },
       speed: { avg: speeds.length ? speeds.reduce((a, b) => a + b, 0) / speeds.length : null, weeks: sp.weeks.map((w) => ({ week: w.week, value: w.value, hours: w.hours, tickets: w.tickets })) },
       quiz,
-      spot: { avg: spot.avg, count: spot.count, items: spot.nesting.map((x) => ({ date: x.created_at, score: x.score, ticket: x.ticket, comms: x.comms, resolution: x.resolution, ack: x.reply || x.ack_at ? "ack" : x.slack_sent_at ? "wait" : "none" })) },
+      spot: { avg: spot.avg, count: spot.count, items: spot.nesting.map((x) => ({ date: x.created_at, score: x.score, ticket: x.ticket, feedback: (window.spotFeedback ? window.spotFeedback(x) : "").slice(0, 4000), ack: x.reply || x.ack_at ? "ack" : x.slack_sent_at ? "wait" : "none" })) },
       coaching: (t.coaching_sends || []).slice().reverse().map((x) => ({ date: x.sent_at, label: x.label, ack: !!(x.reply || x.ack_at) })),
       generated_at: new Date().toISOString(),
     };

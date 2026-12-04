@@ -1923,3 +1923,8 @@ body .quiz-manual-form.quiz-manual-form .rep-goal input[data-rfgv] { padding: 6p
 .bank-topics-h { grid-column: 1 / -1; font-weight: 600; font-size: 13px; }
 .ai-use .bank-topics label { display: flex !important; flex-direction: row !important; flex-wrap: nowrap; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 1.35; margin: 0; }
 .ai-use .bank-topics label input { flex: none; margin-top: 2px; }
+
+/* Spot check: single Feedback box */
+.spot-fb { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+td .spot-fb { max-height: 220px; overflow: auto; min-width: 280px; }
+.spot-fb-input { width: 100%; min-height: 320px; font: inherit; line-height: 1.45; resize: vertical; box-sizing: border-box; }

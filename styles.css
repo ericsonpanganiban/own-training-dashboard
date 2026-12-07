@@ -1928,3 +1928,7 @@ body .quiz-manual-form.quiz-manual-form .rep-goal input[data-rfgv] { padding: 6p
 .spot-fb { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
 td .spot-fb { max-height: 220px; overflow: auto; min-width: 280px; }
 .spot-fb-input { width: 100%; min-height: 320px; font: inherit; line-height: 1.45; resize: vertical; box-sizing: border-box; }
+.spot-details-input { min-height: 200px; }
+.spot-details { margin: 0 0 6px; }
+.spot-details > summary { cursor: pointer; font-size: 12px; color: var(--muted, #6b7280); }
+.spot-details .spot-fb { padding: 6px 8px; margin-top: 4px; border-left: 3px solid rgba(127,127,127,.35); background: rgba(127,127,127,.07); border-radius: 4px; }

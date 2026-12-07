@@ -2256,7 +2256,7 @@ function openPerformance(content, traineeId) {
       ${msg}
       ${an ? `<div class="perf-detail"><p><b>Claude's read</b> <small class="muted">analyzed ${escapeHtml(d(an.at))} from ${an.count} spot check${an.count === 1 ? "" : "s"}${an.count !== sc.count ? ` · ${sc.count} now, analyze again to update` : ""}</small></p>${an.trend ? `<p>${escapeHtml(an.trend)}</p>` : ""}<p>${escapeHtml(an.summary)}</p>${an.repeated_mistakes.length ? `<p><b>Repeated mistakes</b></p><ul>${an.repeated_mistakes.map((m) => `<li>${escapeHtml(m.mistake)} <small class="muted">${m.times}×</small></li>`).join("")}</ul>` : ""}${an.themes.length ? `<p><b>Common themes</b></p><ul>${an.themes.map((m) => `<li><b>${escapeHtml(m.title)}</b>: ${escapeHtml(m.detail)}</li>`).join("")}</ul>` : ""}${(an.coaching_focus || []).length ? `<p><b>Coaching focus</b></p><ul>${an.coaching_focus.map((m) => `<li>${escapeHtml(m)}</li>`).join("")}</ul>` : ""}</div>` : ""}
       <div class="perf-detail"><table class="speed-weeks"><thead><tr><th>Date</th><th>Category</th><th>Score</th><th>Ticket</th><th>Feedback</th><th>Trainee reply</th><th></th></tr></thead><tbody>${sc.checks
-        .map((x) => `<tr><td>${escapeHtml(d(x.created_at))}${x.edited_at ? ` <small class="muted">edited</small>` : ""}</td><td>${spotCatName(x)}</td><td><b>${num(Number(x.score))}%</b></td><td>${link(x.ticket)}</td><td><div class="spot-fb">${escapeHtml(spotFeedback(x))}</div></td><td>${reply(x)}</td><td><button type="button" class="linkish" data-spot-edit="${escapeHtml(x.id)}">Edit</button></td></tr>`)
+        .map((x) => `<tr><td>${escapeHtml(d(x.created_at))}${x.edited_at ? ` <small class="muted">edited</small>` : ""}</td><td>${spotCatName(x)}</td><td><b>${num(Number(x.score))}%</b></td><td>${link(x.ticket)}</td><td>${x.details ? `<details class="spot-details"><summary>Ticket details</summary><div class="spot-fb">${escapeHtml(x.details)}</div></details>` : ""}<div class="spot-fb">${escapeHtml(spotFeedback(x))}</div></td><td>${reply(x)}</td><td><button type="button" class="linkish" data-spot-edit="${escapeHtml(x.id)}">Edit</button></td></tr>`)
         .join("")}</tbody></table></div>`;
   };
   // Spot Check tab actions: run a promise, show its message, redraw.
@@ -2282,7 +2282,8 @@ function openPerformance(content, traineeId) {
       <h4>Edit spot check</h4>
       <label>Applies to<select data-mf="catkey">${/:$/.test(f.catkey) ? `<option value="${escapeHtml(f.catkey)}" selected>${f.catkey.startsWith("quiz") ? "Quiz" : "Nesting"} (no week)</option>` : ""}${SPOT_CAT_OPTS.map(([v, l]) => `<option value="${v}"${f.catkey === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
       <label>Ticket link<input data-mf="ticket" value="${escapeHtml(f.ticket)}" placeholder="https://…" autocomplete="off"></label>
-      <label>Feedback<textarea data-mf="feedback" class="spot-fb-input" rows="12">${escapeHtml(f.feedback || "")}</textarea></label>
+      <label>Ticket details <small class="muted">for you only; not sent</small><textarea data-mf="details" class="spot-fb-input spot-details-input" rows="8">${escapeHtml(f.details || "")}</textarea></label>
+      <label>Feedback <small class="muted">what the trainee sees</small><textarea data-mf="feedback" class="spot-fb-input" rows="12">${escapeHtml(f.feedback || "")}</textarea></label>
       <label>Score <small class="muted">0–100</small><input data-mf="score" value="${escapeHtml(f.score)}" inputmode="decimal" autocomplete="off" style="max-width:120px"></label>
       <p class="muted"><small>Saves the changes only. Nothing is sent on Slack. Choosing a Nesting category moves this out of the Quiz tab.</small></p>
       ${f.error ? `<p class="bad-text" role="alert">${escapeHtml(f.error)}</p>` : ""}
@@ -2701,8 +2702,8 @@ function openPerformance(content, traineeId) {
       return rows;
     }
     if (view.mode === "spot") {
-      const rows = [["Trainee", "Date", "Category", "Ticket", "Feedback", "Score %", "Trainee reply"]];
-      cc.traineeSpot(traineeId).nesting.slice().reverse().forEach((x) => rows.push([name, (x.created_at || "").slice(0, 10), spotCatName(x), x.ticket, spotFeedback(x), x.score, x.reply || ""]));
+      const rows = [["Trainee", "Date", "Category", "Ticket", "Ticket details", "Feedback", "Score %", "Trainee reply"]];
+      cc.traineeSpot(traineeId).nesting.slice().reverse().forEach((x) => rows.push([name, (x.created_at || "").slice(0, 10), spotCatName(x), x.ticket, x.details || "", spotFeedback(x), x.score, x.reply || ""]));
       return rows;
     }
     if (view.mode === "quiz") {
@@ -2969,11 +2970,11 @@ function openPerformance(content, traineeId) {
       }, (r) => spotSay(r.ok ? `Reminder sent on Slack to ${firstName()} ✓${r.err ? ` (${r.err})` : ""}` : r.err || "Nothing to ping.", !r.ok));
     } else if (b.dataset.spotEdit) {
       const it = (view.quiz?.data?.items || []).find((x) => x.spot && x.spotId === b.dataset.spotEdit);
-      if (it) view.quizForm = { spot: it.spotId, catkey: `quiz:${it.week || ""}`, ticket: it.ticket, feedback: spotFeedback(it), score: String(it.pct), error: "" };
+      if (it) view.quizForm = { spot: it.spotId, catkey: `quiz:${it.week || ""}`, ticket: it.ticket, details: it.details || "", feedback: spotFeedback(it), score: String(it.pct), error: "" };
       else {
         const sx = cc.traineeSpot(traineeId).checks.find((x) => x.id === b.dataset.spotEdit);
         if (!sx) return;
-        view.quizForm = { spot: sx.id, catkey: `${sx.category === "quiz" ? "quiz" : "nesting"}:${Number(sx.week) || ""}`, ticket: sx.ticket || "", feedback: spotFeedback(sx), score: String(sx.score ?? ""), error: "" };
+        view.quizForm = { spot: sx.id, catkey: `${sx.category === "quiz" ? "quiz" : "nesting"}:${Number(sx.week) || ""}`, ticket: sx.ticket || "", details: sx.details || "", feedback: spotFeedback(sx), score: String(sx.score ?? ""), error: "" };
       }
     } else if (b.dataset.runScore) {
       const [qid, rid] = b.dataset.runScore.split("|");
@@ -3054,7 +3055,7 @@ function openPerformance(content, traineeId) {
       }
       view.quizForm = null;
       const [ck, wk] = String(f.catkey || "quiz:").split(":");
-      cc.updateSpotCheck(f.spot, { category: ck === "nesting" ? "nesting" : "quiz", week: wk === "2" ? 2 : wk === "1" ? 1 : 0, ticket: f.ticket.trim(), feedback: String(f.feedback || "").trim(), comms: "", resolution: "", score: pct }).then(() => { view.quiz = null; loadQuiz(); }, () => { view.quizForm = f; f.error = "Couldn't save. Try again."; draw(); });
+      cc.updateSpotCheck(f.spot, { category: ck === "nesting" ? "nesting" : "quiz", week: wk === "2" ? 2 : wk === "1" ? 1 : 0, ticket: f.ticket.trim(), details: String(f.details || "").trim(), feedback: String(f.feedback || "").trim(), comms: "", resolution: "", score: pct }).then(() => { view.quiz = null; loadQuiz(); }, () => { view.quizForm = f; f.error = "Couldn't save. Try again."; draw(); });
       return draw();
     }
     if (pct == null) {

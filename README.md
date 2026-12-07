@@ -288,3 +288,5 @@ The Agent view (the Agent View app, My Scorecard, email sign-in, the standalone 
 To keep personal details out of the dashboard: trainee **photos** (Settings › Roster upload) and the Team Docs **recent job, current city, hobbies and referred by** fields were removed from the app, and cleared from the stored trainees. Avatars show initials. What stays stored, never shown: work email, CRM name and Slack ID (needed for QA/Speed matching and Slack).
 
 **Spot check: one Feedback box.** New and edited spot checks have a single **Feedback** box instead of Comms and Resolution (stored as `feedback`; `comms`/`resolution` are blanked on save). Older checks show as "Comms: … / Resolution: …" everywhere until edited.
+
+**Spot check: Ticket details + Feedback.** New spot check has two boxes. **Ticket details** (stored as `details`) is for the trainer only: it's never sent on Slack and doesn't appear in the Team Lead view; it shows as a collapsible "Ticket details" above the feedback in Spot Check and Performance, is in Copy, and is given to Analyze with Claude. **Feedback** is what's sent to the trainee on Slack.
